@@ -68,7 +68,6 @@ Resources:
               Bool:
                 aws:SecureTransport: 'false'
 
-  # Attach this to whatever identity runs Ansible (user or role).
   ControllerPolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
@@ -80,6 +79,29 @@ Resources:
             Action: sts:AssumeRole
             Resource: !Sub 'arn:${AWS::Partition}:iam::*:role/${AccessRoleName}'
 
+  # Attach this profile to the EC2 instance that runs Ansible.
+  ControllerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: AnsibleSsmController
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ec2.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Ref ControllerPolicy
+
+  ControllerInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: AnsibleSsmController
+      Roles:
+        - !Ref ControllerRole
+
 Outputs:
-  ControllerPolicyArn:
-    Value: !Ref ControllerPolicy
+  ControllerRoleArn:
+    Description: Pass this as ControllerPrincipalArn in spoke-role.yml
+    Value: !GetAtt ControllerRole.Arn
