@@ -1,0 +1,7 @@
+- hosts: all
+  gather_facts: false
+  tasks:
+    - ansible.builtin.fetch:
+        src: C:\Windows\System32\drivers\etc\hosts
+        dest: "fetched/{{ inventory_hostname }}-hosts"
+        flat: true
