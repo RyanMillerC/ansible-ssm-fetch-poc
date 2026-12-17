@@ -1,8 +1,17 @@
 all:
-  hosts:
-    i-0123456789abcdef0:  # CHANGE-ME: spoke instance ID
-      ansible_connection: community.aws.aws_ssm
-      ansible_shell_type: powershell  # Windows target
-      ansible_aws_ssm_region: us-east-1  # CHANGE-ME
-      ansible_aws_ssm_bucket_name: CHANGE-ME-transfer-bucket  # central bucket
-      ansible_aws_ssm_profile: spoke-a  # AWS profile that assumes the spoke role
+  vars:
+    ansible_connection: community.aws.aws_ssm
+    ansible_shell_type: powershell  # Windows targets
+    ansible_aws_ssm_region: us-east-1  # CHANGE-ME
+    ansible_aws_ssm_bucket_name: CHANGE-ME-transfer-bucket  # central bucket
+  children:
+    spoke_a:
+      vars:
+        ansible_aws_ssm_profile: spoke-a  # AWS profile that assumes this spoke's role
+      hosts:
+        i-0123456789abcdef0:  # CHANGE-ME: instance ID
+    spoke_b:
+      vars:
+        ansible_aws_ssm_profile: spoke-b
+      hosts:
+        i-0fedcba9876543210:  # CHANGE-ME: instance ID

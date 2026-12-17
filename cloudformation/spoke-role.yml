@@ -1,0 +1,56 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Spoke account - role the Ansible controller assumes (deploy as a service-managed StackSet)
+
+Parameters:
+  HubAccountId:
+    Type: String
+  ControllerPrincipalArn:
+    Type: String
+    Description: >-
+      ARN of the hub identity allowed to assume this role. Wildcards work, e.g.
+      arn:aws:iam::111122223333:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_Admin_*
+  BucketName:
+    Type: String
+    Description: Hub transfer bucket
+  AccessRoleName:
+    Type: String
+    Default: AnsibleSsmAccess
+
+Resources:
+  AccessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Ref AccessRoleName
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              AWS: !Sub 'arn:${AWS::Partition}:iam::${HubAccountId}:root'
+            Action: sts:AssumeRole
+            Condition:
+              ArnLike:
+                aws:PrincipalArn: !Ref ControllerPrincipalArn
+      Policies:
+        - PolicyName: ssm-session
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ssm:StartSession
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ec2:*:${AWS::AccountId}:instance/*'
+                  - !Sub 'arn:${AWS::Partition}:ssm:*:*:document/SSM-SessionManagerRunShell'
+              - Effect: Allow
+                Action: [ssm:TerminateSession, ssm:ResumeSession]
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:*:*:session/*'
+        - PolicyName: hub-transfer-bucket
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${BucketName}/*'
+              - Effect: Allow
+                Action: [s3:ListBucket, s3:GetBucketLocation]
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${BucketName}'
