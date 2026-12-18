@@ -3,6 +3,25 @@
 # venv, the Session Manager plugin, the Ansible collections and an unprivileged
 # ansible user to run them. Run as root, before the repo is cloned.
 set -euo pipefail
+# STIG gives root umask 0077, which hides the venv and collections from the ansible user.
+umask 022
+
+# --- fapolicyd (STIG) ---
+# Its trust filter excludes /usr/share, so git's Perl sample hooks are untrusted and
+# git clone fails copying them. Let only git read its own templates.
+# pip-installed Python and collections are not RPM-trusted either, so allow those two
+# trees; numbered below 41-shared-obj so their compiled libraries load too.
+# Before the venv: pip itself runs from it.
+if [[ -d /etc/fapolicyd/rules.d ]]; then
+  cat > /etc/fapolicyd/rules.d/65-git-templates.rules <<'RULES'
+allow perm=open exe=/usr/bin/git : dir=/usr/share/git-core/templates/
+RULES
+  cat > /etc/fapolicyd/rules.d/35-ansible.rules <<'RULES'
+allow perm=any all : dir=/opt/ansible/
+allow perm=any all : dir=/usr/share/ansible/collections/
+RULES
+  systemctl restart fapolicyd
+fi
 
 # --- Ansible ---
 # RHEL 9's ansible-core (2.14) is too old for amazon.aws 12 and ships no boto3,
@@ -10,23 +29,14 @@ set -euo pipefail
 dnf install -y git python3.12 vim
 python3.12 -m venv /opt/ansible
 /opt/ansible/bin/pip install ansible-core boto3
-ln -sf /opt/ansible/bin/ansible* /usr/local/bin/
+# Not /usr/local/bin: sudo's secure_path leaves it off PATH for `sudo -iu ansible`.
+echo 'PATH=/opt/ansible/bin:$PATH' > /etc/profile.d/ansible.sh
 # amazon.aws: the Windows transfer path (presigned URLs, no S3 rights on instances)
 # was checked on 12.2.0. ansible.windows: fetch uses its win_stat and slurp.
 # System path (on Ansible's default search path), so every user sees them.
-ansible-galaxy collection install -p /usr/share/ansible/collections \
+/opt/ansible/bin/ansible-galaxy collection install -p /usr/share/ansible/collections \
   'amazon.aws:>=12.2.0' \
   ansible.windows
-
-# --- fapolicyd (STIG) ---
-# Its trust filter excludes /usr/share, so git's Perl sample hooks are untrusted and
-# git clone fails copying them. Let only git read its own templates.
-if [[ -d /etc/fapolicyd/rules.d ]]; then
-  cat > /etc/fapolicyd/rules.d/65-git-templates.rules <<'EOF'
-allow perm=open exe=/usr/bin/git : dir=/usr/share/git-core/templates/
-EOF
-  systemctl restart fapolicyd
-fi
 
 # --- Ansible user (no sudo) ---
 id ansible &>/dev/null || useradd --create-home ansible
@@ -65,5 +75,5 @@ gpg --batch --verify "$work_dir/plugin.rpm.sig" "$work_dir/plugin.rpm"
 dnf install -y --nogpgcheck "$work_dir/plugin.rpm"
 
 # --- Check ---
-ansible --version | head -1
-session-manager-plugin --version
+/opt/ansible/bin/ansible --version | head -1
+/usr/local/bin/session-manager-plugin --version
