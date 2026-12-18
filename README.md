@@ -25,7 +25,7 @@ All environment values live in two files: `.env` (gitignored, from `env.example`
 4. On the controller, add a profile per spoke to `~/.aws/config`:
    ```
    [profile spoke_account_a]
-   role_arn = arn:aws:iam::<account-id>:role/AnsibleSsmAccess
+   role_arn = arn:aws:iam::<account-id>:role/SsmSpokeAccess
    credential_source = Ec2InstanceMetadata
    ```
 5. Run it on the controller. It writes `fetched/<instance-id>-checklist.txt`:
