@@ -6,28 +6,30 @@ through a central S3 bucket. The checklist step is a stub that writes a random s
 All environment values live in two gitignored files: `.env` (from `env.example`) and
 `inventory.yml` (from `inventory.example.yml`). Nothing else needs editing.
 
-## Deploy the IAM
-Needs the AWS CLI. Fill in `.env`, then `./deploy.sh up` (or `down` to remove everything,
-also after a failed `up`). It deploys `cloudformation/hub.yml` in the hub account, then
-`cloudformation/spoke-role.yml` into each account in `SPOKE_PROFILES`. The EC2 controller
-itself is not created.
-
-## Set up the controller
-1. Launch an EC2 instance with the hub stack's `ControllerInstanceProfile`. Install Ansible,
-   `boto3` and the Session Manager plugin.
-2. For each spoke, add a profile to `~/.aws/config`:
+## Steps
+1. On a machine with the AWS CLI and admin profiles for the hub and each spoke account,
+   deploy the hub stack and one spoke role per account:
+   ```
+   git clone https://github.com/RyanMillerC/ansible-ssm-fetch-poc.git && cd ansible-ssm-fetch-poc
+   cp env.example .env   # fill it in
+   ./deploy.sh up
+   ```
+2. Launch the controller in the hub account with the hub stack's `ControllerInstanceProfile`.
+   It needs ansible-core 2.18+ (Python 3.11+), `boto3` and the Session Manager plugin.
+3. On the controller, clone the repo, copy `.env` over, then:
+   ```
+   ansible-galaxy collection install -r requirements.yml
+   cp inventory.example.yml inventory.yml   # one group per spoke: profile and instance IDs
+   ```
+4. On the controller, add a profile per spoke to `~/.aws/config`:
    ```
    [profile spoke-a]
    role_arn = arn:aws:iam::<account-id>:role/AnsibleSsmAccess
    credential_source = Ec2InstanceMetadata
    ```
-3. `ansible-galaxy collection install -r requirements.yml`
-4. Copy `.env` over, and fill in `inventory.yml`: one group per spoke account, with its
-   profile and instance IDs.
-
-## Run
-```
-set -a; . ./.env; set +a
-ansible-playbook fetch.yml
-```
-Writes `fetched/<instance-id>-checklist.txt`.
+5. Run it on the controller. It writes `fetched/<instance-id>-checklist.txt`:
+   ```
+   set -a; . ./.env; set +a
+   ansible-playbook fetch.yml
+   ```
+6. Tear down from the step 1 machine with `./deploy.sh down`. Run it after a failed `up` too.
