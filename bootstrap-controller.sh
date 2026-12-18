@@ -4,9 +4,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# --- Ansible ---
 dnf install -y git ansible-core python3-boto3
 ansible-galaxy collection install -r requirements.yml
 
+# --- Session Manager plugin ---
 # The RPM has no embedded signature, only a detached .sig, so hardened hosts
 # (localpkg_gpgcheck=1) reject it. Verify the .sig with gpg, then skip dnf's check.
 plugin_url="https://s3.amazonaws.com/session-manager-downloads/plugin/latest/linux_64bit/session-manager-plugin.rpm"
@@ -15,8 +17,7 @@ trap 'rm -rf "$work_dir"' EXIT
 export GNUPGHOME="$work_dir/gnupg"
 mkdir -m 700 "$GNUPGHOME"
 
-# AWS SSM Session Manager Plugin Linux Signer Key, from the AWS docs page
-# "Verify the signature of the Session Manager plugin on Linux".
+# https://docs.aws.amazon.com/systems-manager/latest/userguide/install-plugin-linux-verify-signature.html
 # Fingerprint: 7959 6371 24CE 093A D501 D47A 2C4D 4AFF 6F67 57EE
 gpg --batch --quiet --import <<'EOF'
 -----BEGIN PGP PUBLIC KEY BLOCK-----
@@ -40,5 +41,6 @@ curl -fsSL -o "$work_dir/plugin.rpm.sig" "$plugin_url.sig"
 gpg --batch --verify "$work_dir/plugin.rpm.sig" "$work_dir/plugin.rpm"
 dnf install -y --nogpgcheck "$work_dir/plugin.rpm"
 
+# --- Check ---
 ansible --version | head -1
 session-manager-plugin --version
