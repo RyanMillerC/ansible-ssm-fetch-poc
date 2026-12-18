@@ -28,7 +28,6 @@ All environment values live in two files: `.env` (gitignored, from `env.example`
    ```
 5. Run it as `ansible`. It writes `fetched/<instance-id>-checklist.txt`:
    ```
-   set -a; . ./.env; set +a
-   ansible-playbook playbooks/fetch.yml
+   ./run.sh   # loads .env; extra args go to ansible-playbook
    ```
 6. Tear down from the step 1 machine with `./deploy.sh down`. Run it after a failed `up` too.
