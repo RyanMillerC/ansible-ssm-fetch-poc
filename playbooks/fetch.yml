@@ -9,5 +9,5 @@
     - name: Copy the checklist to the controller
       ansible.builtin.fetch:
         src: "{{ checklist_path }}"
-        dest: "fetched/{{ inventory_hostname }}-checklist.txt"
+        dest: "{{ playbook_dir }}/../fetched/{{ inventory_hostname }}-checklist.txt"
         flat: true
