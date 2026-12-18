@@ -16,16 +16,17 @@ All environment values live in two files: `.env` (gitignored, from `env.example`
    ```
 2. Launch the controller in the hub account with the `SsmHubController` instance profile.
 3. Copy `bootstrap-controller.sh` to the controller and run it as root. It installs git,
-   ansible-core, boto3, the Session Manager plugin and the collections. Then clone the repo,
-   copy `.env` over and replace the stub values in `inventory/hosts.yml`: one group per spoke, with its
+   ansible-core, boto3, the Session Manager plugin and the collections, and creates the
+   `ansible` user (no sudo). As that user (`sudo -iu ansible`), clone the
+   repo, copy `.env` over and replace the stub values in `inventory/hosts.yml`: one group per spoke, with its
    profile and instance IDs.
-4. On the controller, add a profile per spoke to `~/.aws/config`:
+4. As `ansible`, add a profile per spoke to `~/.aws/config`:
    ```
    [profile spoke_account_a]
    role_arn = arn:aws:iam::<account-id>:role/SsmSpokeAccess
    credential_source = Ec2InstanceMetadata
    ```
-5. Run it on the controller. It writes `fetched/<instance-id>-checklist.txt`:
+5. Run it as `ansible`. It writes `fetched/<instance-id>-checklist.txt`:
    ```
    set -a; . ./.env; set +a
    ansible-playbook playbooks/fetch.yml

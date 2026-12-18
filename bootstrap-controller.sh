@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepare a RHEL 9 controller: git and Python from dnf, ansible-core and boto3 in a
-# venv, the Session Manager plugin and the Ansible collections. Run as root, before
-# the repo is cloned.
+# venv, the Session Manager plugin, the Ansible collections and an unprivileged
+# ansible user to run them. Run as root, before the repo is cloned.
 set -euo pipefail
 
 # --- Ansible ---
@@ -13,9 +13,13 @@ python3.12 -m venv /opt/ansible
 ln -sf /opt/ansible/bin/ansible* /usr/local/bin/
 # amazon.aws: the Windows transfer path (presigned URLs, no S3 rights on instances)
 # was checked on 12.2.0. ansible.windows: fetch uses its win_stat and slurp.
-ansible-galaxy collection install \
+# System path (on Ansible's default search path), so every user sees them.
+ansible-galaxy collection install -p /usr/share/ansible/collections \
   'amazon.aws:>=12.2.0' \
   ansible.windows
+
+# --- Ansible user (no sudo) ---
+id ansible &>/dev/null || useradd --create-home ansible
 
 # --- Session Manager plugin ---
 # The RPM has no embedded signature, only a detached .sig, so hardened hosts
