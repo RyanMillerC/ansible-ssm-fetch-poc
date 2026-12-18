@@ -33,8 +33,10 @@ python3.12 -m venv /opt/ansible
 echo 'PATH=/opt/ansible/bin:$PATH' > /etc/profile.d/ansible.sh
 # amazon.aws: the Windows transfer path (presigned URLs, no S3 rights on instances)
 # was checked on 12.2.0. ansible.windows: fetch uses its win_stat and slurp.
-# System path (on Ansible's default search path), so every user sees them.
-/opt/ansible/bin/ansible-galaxy collection install -p /usr/share/ansible/collections \
+# System path (on Ansible's default search path), so every user sees them. Search
+# only it: galaxy skips collections found anywhere, such as root's ~/.ansible.
+ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections \
+  /opt/ansible/bin/ansible-galaxy collection install -p /usr/share/ansible/collections \
   'amazon.aws:>=12.2.0' \
   ansible.windows
 
