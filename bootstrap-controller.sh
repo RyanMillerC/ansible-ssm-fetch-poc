@@ -26,7 +26,7 @@ fi
 # --- Ansible ---
 # RHEL 9's ansible-core (2.14) is too old for amazon.aws 12 and ships no boto3,
 # so run current ansible-core from a venv instead.
-dnf install -y git python3.12 vim
+dnf install -y git python3.12 vim  # git also applies the amazon.aws patch
 python3.12 -m venv /opt/ansible
 /opt/ansible/bin/pip install ansible-core boto3
 # Not /usr/local/bin: sudo's secure_path leaves it off PATH for `sudo -iu ansible`.
@@ -39,6 +39,85 @@ ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections \
   /opt/ansible/bin/ansible-galaxy collection install -p /usr/share/ansible/collections \
   'amazon.aws:>=12.2.0' \
   ansible.windows
+
+# amazon.aws 12.2.0 uploads each Windows command script to S3 without the bucket's
+# SSE setting, so an SCP that requires AES256 denies every Windows command. Patch it
+# until upstream fixes it. Skip when already applied (rerun); fail if it no longer fits.
+amazon_aws_dir=/usr/share/ansible/collections/ansible_collections/amazon/aws
+windows_sse_patch="$(cat <<'PATCH'
+diff --git a/plugins/connection/aws_ssm.py b/plugins/connection/aws_ssm.py
+index d657552..2f26e4b 100644
+--- a/plugins/connection/aws_ssm.py
++++ b/plugins/connection/aws_ssm.py
+@@ -386,6 +386,7 @@ from ansible_collections.amazon.aws.plugins.module_utils.s3 import get_bucket_re
+ from ansible_collections.amazon.aws.plugins.plugin_utils.connection import AWSConnectionBase
+ from ansible_collections.amazon.aws.plugins.plugin_utils.retries import AWSConnectionRetry
+ from ansible_collections.amazon.aws.plugins.plugin_utils.s3 import escape_path
++from ansible_collections.amazon.aws.plugins.plugin_utils.s3 import generate_encryption_settings
+ from ansible_collections.amazon.aws.plugins.plugin_utils.ssm.common import CommandResult
+ from ansible_collections.amazon.aws.plugins.plugin_utils.ssm.common import generate_mark
+ from ansible_collections.amazon.aws.plugins.plugin_utils.ssm.filetransfermanager import FileTransferManager
+@@ -503,6 +504,9 @@ class Connection(AWSConnectionBase):
+                 instance_id=self.instance_id,
+                 bucket_name=self.get_option("bucket_name"),
+                 verbosity_display=self.verbosity_display,
++                put_args=generate_encryption_settings(
++                    self.get_option("bucket_sse_mode"), self.get_option("bucket_sse_kms_key_id")
++                )[0],
+             )
+         return self._windows_executor
+ 
+diff --git a/plugins/plugin_utils/ssm/windows_executor.py b/plugins/plugin_utils/ssm/windows_executor.py
+index 5cc2caf..11f7c77 100644
+--- a/plugins/plugin_utils/ssm/windows_executor.py
++++ b/plugins/plugin_utils/ssm/windows_executor.py
+@@ -54,6 +54,7 @@ class WindowsCommandExecutor:
+         instance_id: str,
+         bucket_name: str,
+         verbosity_display: Callable[[int, str], None],
++        put_args: Optional[dict] = None,
+     ) -> None:
+         """
+         Initialise the WindowsCommandExecutor.
+@@ -65,6 +66,7 @@ class WindowsCommandExecutor:
+         :param instance_id: EC2 instance ID (used for S3 key prefixes)
+         :param bucket_name: S3 bucket name for temporary command storage
+         :param verbosity_display: Function for logging at different verbosity levels
++        :param put_args: Extra put_object arguments, such as server-side encryption settings
+         """
+         self._s3_client = s3_client
+         self._s3_manager = s3_manager
+@@ -73,6 +75,7 @@ class WindowsCommandExecutor:
+         self._instance_id = instance_id
+         self._bucket_name = bucket_name
+         self._verbosity_display = verbosity_display
++        self._put_args = put_args or {}
+ 
+     def execute(self, cmd: str, in_data: Optional[bytes], mark_begin: str, mark_end: str) -> tuple[int, str, str]:
+         """
+@@ -194,6 +197,7 @@ class WindowsCommandExecutor:
+             Key=s3_key,
+             Body=script_bytes,
+             ContentType="text/plain; charset=utf-8",
++            **self._put_args,
+         )
+         self._verbosity_display(4, f"EXEC_VIA_S3: Uploaded {len(script_bytes)} bytes to S3")
+ 
+@@ -226,6 +230,7 @@ class WindowsCommandExecutor:
+             Key=stdin_key,
+             Body=in_data,
+             ContentType="text/plain; charset=utf-8",
++            **self._put_args,
+         )
+ 
+         stdin_url = self._s3_manager.get_url("get_object", self._bucket_name, stdin_key, "GET")
+PATCH
+)"
+if git -C "$amazon_aws_dir" apply --reverse --check <<<"$windows_sse_patch" 2>/dev/null; then
+  echo "amazon.aws Windows SSE patch already applied"
+else
+  git -C "$amazon_aws_dir" apply <<<"$windows_sse_patch"
+fi
 
 # --- Ansible user (no sudo) ---
 id ansible &>/dev/null || useradd --create-home ansible
