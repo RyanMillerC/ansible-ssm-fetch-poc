@@ -1,6 +1,7 @@
 # ansible-ssm-fetch-poc
 
-Fetch one file from Windows EC2 instances over `aws_ssm`, through a central S3 bucket.
+Generate a compliance checklist on Windows EC2 instances and copy it back over `aws_ssm`,
+through a central S3 bucket. The checklist step is a stub that writes a random string.
 
 All environment values live in two gitignored files: `.env` (from `env.example`) and
 `inventory.yml` (from `inventory.example.yml`). Nothing else needs editing.
@@ -29,4 +30,4 @@ itself is not created.
 set -a; . ./.env; set +a
 ansible-playbook fetch.yml
 ```
-Writes `fetched/<instance-id>-hosts`.
+Writes `fetched/<instance-id>-checklist.txt`.
