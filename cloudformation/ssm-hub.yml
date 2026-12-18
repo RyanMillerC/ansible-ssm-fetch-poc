@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Hub account - Ansible aws_ssm transfer bucket and EC2 controller role
+Description: Used for SSM connections from the hub account to spoke accounts. This allows centralized SSM management of instances in spoke accounts.
 
 Parameters:
   OrgId:
@@ -13,11 +13,6 @@ Resources:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Ref BucketName
-      LifecycleConfiguration:
-        Rules:
-          - Id: expire-transfers
-            Status: Enabled
-            ExpirationInDays: 1  # clears objects the plugin leaves behind on failure
 
   BucketPolicy:
     Type: AWS::S3::BucketPolicy
@@ -39,6 +34,7 @@ Resources:
   ControllerRole:
     Type: AWS::IAM::Role
     Properties:
+      Description: Used for SSM connections from the hub account to spoke accounts.
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -62,7 +58,7 @@ Resources:
 
 Outputs:
   ControllerRoleArn:
-    Description: Pass this as ControllerPrincipalArn in spoke-role.yml
+    Description: Pass this as ControllerPrincipalArn in ssm-spoke.yml
     Value: !GetAtt ControllerRole.Arn
   ControllerInstanceProfile:
     Description: Attach this to the EC2 controller

@@ -8,8 +8,8 @@ if [ -f .env ]; then set -a; . ./.env; set +a; fi
 for name in AWS_REGION ORG_ID BUCKET_NAME SPOKE_PROFILES; do
   : "${!name:?set $name (see env.example)}"
 done
-HUB_STACK=${HUB_STACK:-ansible-ssm-hub}
-SPOKE_STACK=${SPOKE_STACK:-ansible-ssm-spoke}
+HUB_STACK=${HUB_STACK:-ssm-hub}
+SPOKE_STACK=${SPOKE_STACK:-ssm-spoke}
 
 # aws_as <profile or empty> <aws args...>
 aws_as() { local profile=$1; shift; aws ${profile:+--profile "$profile"} --region "$AWS_REGION" "$@"; }
@@ -18,7 +18,7 @@ hub() { aws_as "${HUB_PROFILE:-}" "$@"; }
 up() {
   hub cloudformation deploy \
     --stack-name "$HUB_STACK" \
-    --template-file cloudformation/hub.yml \
+    --template-file cloudformation/ssm-hub.yml \
     --capabilities CAPABILITY_NAMED_IAM \
     --no-fail-on-empty-changeset \
     --parameter-overrides \
@@ -34,7 +34,7 @@ up() {
   for profile in $SPOKE_PROFILES; do
     aws_as "$profile" cloudformation deploy \
       --stack-name "$SPOKE_STACK" \
-      --template-file cloudformation/spoke-role.yml \
+      --template-file cloudformation/ssm-spoke.yml \
       --capabilities CAPABILITY_NAMED_IAM \
       --no-fail-on-empty-changeset \
       --parameter-overrides \

@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Spoke account - role the Ansible controller assumes (one stack per spoke account)
+Description: Used for SSM connections from the hub account to this account. This allows centralized SSM management from the hub account.
 
 Parameters:
   ControllerPrincipalArn:
@@ -13,6 +13,7 @@ Resources:
   AccessRole:
     Type: AWS::IAM::Role
     Properties:
+      Description: Allows the hub account to make SSM connections to instances in this account.
       RoleName: AnsibleSsmAccess  # the hub bucket policy and controller policy match this name
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
