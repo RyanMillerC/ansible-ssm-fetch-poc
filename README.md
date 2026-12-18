@@ -3,8 +3,8 @@
 Generate a compliance checklist on Windows EC2 instances and copy it back over `aws_ssm`,
 through a central S3 bucket. The checklist step is a stub that writes a random string.
 
-All environment values live in two gitignored files: `.env` (from `env.example`) and
-`inventory.yml` (from `inventory.example.yml`). Nothing else needs editing.
+All environment values live in two files: `.env` (gitignored, from `env.example`) and
+`inventory/hosts.yml` (stub values to replace). Nothing else needs editing.
 
 ## Steps
 1. On a machine with the AWS CLI and admin profiles for the hub and each spoke account,
@@ -19,11 +19,12 @@ All environment values live in two gitignored files: `.env` (from `env.example`)
 3. On the controller, clone the repo, copy `.env` over, then:
    ```
    ansible-galaxy collection install -r requirements.yml
-   cp inventory.example.yml inventory.yml   # one group per spoke: profile and instance IDs
    ```
+   Then replace the stub values in `inventory/hosts.yml`: one group per spoke, with its
+   profile and instance IDs.
 4. On the controller, add a profile per spoke to `~/.aws/config`:
    ```
-   [profile spoke-a]
+   [profile spoke_account_a]
    role_arn = arn:aws:iam::<account-id>:role/AnsibleSsmAccess
    credential_source = Ec2InstanceMetadata
    ```
