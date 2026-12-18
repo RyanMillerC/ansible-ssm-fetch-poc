@@ -17,7 +17,7 @@ All environment values live in two files: `.env` (gitignored, from `env.example`
 2. Launch the controller in the hub account with the `SsmHubController` instance profile.
 3. On the controller, clone the repo, copy `.env` over, then:
    ```
-   ./bootstrap-controller.sh   # ansible-core and boto3 from dnf, Session Manager plugin, collections
+   ./bootstrap-controller.sh   # ansible-core from dnf, boto3 from pip, Session Manager plugin, collections
    ```
    Then replace the stub values in `inventory/hosts.yml`: one group per spoke, with its
    profile and instance IDs.

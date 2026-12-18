@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Prepare a RHEL 9 controller: ansible-core and boto3 from dnf, the Session Manager
+# Prepare a RHEL 9 controller: ansible-core from dnf, boto3 from pip, the Session Manager
 # plugin and the collections in requirements.yml. Run as root.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 # --- Ansible ---
-dnf install -y git ansible-core python3-boto3
+dnf install -y git ansible-core
+# RHEL 9 ships no python3-boto3 (EPEL only). ansible-core may not run on python3,
+# so install boto3 with pip into that interpreter, read from ansible's shebang.
+ansible_python="$(head -1 /usr/bin/ansible | cut -c3- | cut -d' ' -f1)"
+dnf install -y "$(basename "$ansible_python")-pip"
+"$ansible_python" -m pip install boto3
 ansible-galaxy collection install -r requirements.yml
 
 # --- Session Manager plugin ---
