@@ -15,11 +15,9 @@ All environment values live in two files: `.env` (gitignored, from `env.example`
    ./deploy.sh up
    ```
 2. Launch the controller in the hub account with the `SsmHubController` instance profile.
-3. On the controller, clone the repo, copy `.env` over, then:
-   ```
-   ./bootstrap-controller.sh   # ansible-core from dnf, boto3 from pip, Session Manager plugin, collections
-   ```
-   Then replace the stub values in `inventory/hosts.yml`: one group per spoke, with its
+3. Copy `bootstrap-controller.sh` to the controller and run it as root. It installs git,
+   ansible-core, boto3, the Session Manager plugin and the collections. Then clone the repo,
+   copy `.env` over and replace the stub values in `inventory/hosts.yml`: one group per spoke, with its
    profile and instance IDs.
 4. On the controller, add a profile per spoke to `~/.aws/config`:
    ```

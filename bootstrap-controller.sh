@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# Prepare a RHEL 9 controller: ansible-core from dnf, boto3 from pip, the Session Manager
-# plugin and the collections in requirements.yml. Run as root.
+# Prepare a RHEL 9 controller: git and Python from dnf, ansible-core and boto3 in a
+# venv, the Session Manager plugin and the Ansible collections. Run as root, before
+# the repo is cloned.
 set -euo pipefail
-cd "$(dirname "$0")"
 
 # --- Ansible ---
-dnf install -y git ansible-core
-# RHEL 9 ships no python3-boto3 (EPEL only). ansible-core may not run on python3,
-# so install boto3 with pip into that interpreter, read from ansible's shebang.
-ansible_python="$(head -1 /usr/bin/ansible | cut -c3- | cut -d' ' -f1)"
-dnf install -y "$(basename "$ansible_python")-pip"
-"$ansible_python" -m pip install boto3
-ansible-galaxy collection install -r requirements.yml
+# RHEL 9's ansible-core (2.14) is too old for amazon.aws 12 and ships no boto3,
+# so run current ansible-core from a venv instead.
+dnf install -y git python3.12
+python3.12 -m venv /opt/ansible
+/opt/ansible/bin/pip install ansible-core boto3
+ln -sf /opt/ansible/bin/ansible* /usr/local/bin/
+# amazon.aws: the Windows transfer path (presigned URLs, no S3 rights on instances)
+# was checked on 12.2.0. ansible.windows: fetch uses its win_stat and slurp.
+ansible-galaxy collection install \
+  'amazon.aws:>=12.2.0' \
+  ansible.windows
 
 # --- Session Manager plugin ---
 # The RPM has no embedded signature, only a detached .sig, so hardened hosts

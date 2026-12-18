@@ -1,4 +1,0 @@
-collections:
-  - name: amazon.aws
-    version: ">=12.2.0"  # the Windows transfer path (presigned URLs, no S3 rights on instances) was checked on 12.2.0
-  - name: ansible.windows  # fetch uses its win_stat and slurp on Windows hosts
