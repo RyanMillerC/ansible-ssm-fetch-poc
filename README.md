@@ -14,7 +14,7 @@ All environment values live in two files: `.env` (gitignored, from `env.example`
    cp env.example .env   # fill it in
    ./deploy.sh up
    ```
-2. Launch the controller in the hub account with the hub stack's `ControllerInstanceProfile`.
+2. Launch the controller in the hub account with the `SsmHubController` instance profile.
    It needs ansible-core 2.18+ (Python 3.11+), `boto3` and the Session Manager plugin.
 3. On the controller, clone the repo, copy `.env` over, then:
    ```

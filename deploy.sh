@@ -53,8 +53,12 @@ down() {
     aws_as "$profile" cloudformation wait stack-delete-complete --stack-name "$SPOKE_STACK"
   done
 
-  # a non-empty bucket blocks stack deletion, and the plugin can leave objects behind
-  if hub s3api head-bucket --bucket "$BUCKET_NAME" 2>/dev/null; then
+  # a non-empty bucket blocks stack deletion, and the plugin can leave objects behind.
+  # Only empty it when this stack created it: after a failed up caused by a name clash,
+  # the bucket belongs to someone else (and the failed stack still exists).
+  bucket_status=$(hub cloudformation describe-stack-resource --stack-name "$HUB_STACK" \
+    --logical-resource-id Bucket --query StackResourceDetail.ResourceStatus --output text 2>/dev/null || true)
+  if [[ $bucket_status == CREATE_COMPLETE || $bucket_status == UPDATE_COMPLETE ]]; then
     echo "Emptying bucket $BUCKET_NAME"
     hub s3 rm "s3://$BUCKET_NAME" --recursive
   fi
