@@ -1,14 +1,10 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Spoke account - role the Ansible controller assumes (deploy as a service-managed StackSet)
+Description: Spoke account - role the Ansible controller assumes (one stack per spoke account)
 
 Parameters:
-  HubAccountId:
-    Type: String
   ControllerPrincipalArn:
     Type: String
-    Description: >-
-      ARN of the hub identity allowed to assume this role. Wildcards work, e.g.
-      arn:aws:iam::111122223333:role/aws-reserved/sso.amazonaws.com/*/AWSReservedSSO_Admin_*
+    Description: The hub stack's ControllerRoleArn output
   BucketName:
     Type: String
     Description: Hub transfer bucket
@@ -23,7 +19,9 @@ Resources:
         Statement:
           - Effect: Allow
             Principal:
-              AWS: !Sub 'arn:${AWS::Partition}:iam::${HubAccountId}:root'
+              AWS: !Sub
+                - 'arn:${AWS::Partition}:iam::${HubAccountId}:root'
+                - HubAccountId: !Select [4, !Split [':', !Ref ControllerPrincipalArn]]  # account field of the ARN
             Action: sts:AssumeRole
             Condition:
               ArnLike:

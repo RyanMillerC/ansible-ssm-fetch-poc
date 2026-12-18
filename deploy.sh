@@ -25,10 +25,7 @@ up() {
       OrgId="$ORG_ID" \
       BucketName="$BUCKET_NAME"
 
-  local hub_account controller_arn
-  hub_account=$(hub sts get-caller-identity \
-    --query Account \
-    --output text)
+  local controller_arn
   controller_arn=$(hub cloudformation describe-stacks \
     --stack-name "$HUB_STACK" \
     --query "Stacks[0].Outputs[?OutputKey=='ControllerRoleArn'].OutputValue" \
@@ -41,7 +38,6 @@ up() {
       --capabilities CAPABILITY_NAMED_IAM \
       --no-fail-on-empty-changeset \
       --parameter-overrides \
-        HubAccountId="$hub_account" \
         ControllerPrincipalArn="$controller_arn" \
         BucketName="$BUCKET_NAME"
   done
