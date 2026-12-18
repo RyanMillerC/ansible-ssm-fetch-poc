@@ -18,6 +18,16 @@ ansible-galaxy collection install -p /usr/share/ansible/collections \
   'amazon.aws:>=12.2.0' \
   ansible.windows
 
+# --- fapolicyd (STIG) ---
+# Its trust filter excludes /usr/share, so git's Perl sample hooks are untrusted and
+# git clone fails copying them. Let only git read its own templates.
+if [[ -d /etc/fapolicyd/rules.d ]]; then
+  cat > /etc/fapolicyd/rules.d/65-git-templates.rules <<'EOF'
+allow perm=open exe=/usr/bin/git : dir=/usr/share/git-core/templates/
+EOF
+  systemctl restart fapolicyd
+fi
+
 # --- Ansible user (no sudo) ---
 id ansible &>/dev/null || useradd --create-home ansible
 
