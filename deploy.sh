@@ -8,9 +8,8 @@ if [ -f .env ]; then set -a; . ./.env; set +a; fi
 for name in AWS_REGION ORG_ID BUCKET_NAME SPOKE_PROFILES; do
   : "${!name:?set $name (see env.example)}"
 done
-STACK_PREFIX=${STACK_PREFIX:-ansible-ssm}
-HUB_STACK=$STACK_PREFIX-hub
-SPOKE_STACK=$STACK_PREFIX-spoke
+HUB_STACK=ansible-ssm-hub
+SPOKE_STACK=ansible-ssm-spoke
 
 # aws_as <profile or empty> <aws args...>
 aws_as() { local profile=$1; shift; aws ${profile:+--profile "$profile"} --region "$AWS_REGION" "$@"; }

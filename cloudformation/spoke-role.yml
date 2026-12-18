@@ -12,15 +12,12 @@ Parameters:
   BucketName:
     Type: String
     Description: Hub transfer bucket
-  AccessRoleName:
-    Type: String
-    Default: AnsibleSsmAccess
 
 Resources:
   AccessRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: !Ref AccessRoleName
+      RoleName: AnsibleSsmAccess  # the hub bucket policy and controller policy match this name
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:

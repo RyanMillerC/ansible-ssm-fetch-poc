@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Hub account - Ansible aws_ssm transfer bucket and controller policy
+Description: Hub account - Ansible aws_ssm transfer bucket and EC2 controller role
 
 Parameters:
   OrgId:
@@ -7,25 +7,12 @@ Parameters:
     Description: AWS Organizations ID, e.g. o-abc123def4
   BucketName:
     Type: String
-  AccessRoleName:
-    Type: String
-    Default: AnsibleSsmAccess
-    Description: Name of the role the spoke StackSet creates in every account
 
 Resources:
   Bucket:
     Type: AWS::S3::Bucket
     Properties:
       BucketName: !Ref BucketName
-      BucketEncryption:
-        ServerSideEncryptionConfiguration:
-          - ServerSideEncryptionByDefault:
-              SSEAlgorithm: AES256
-      PublicAccessBlockConfiguration:
-        BlockPublicAcls: true
-        BlockPublicPolicy: true
-        IgnorePublicAcls: true
-        RestrictPublicBuckets: true
       LifecycleConfiguration:
         Rules:
           - Id: expire-transfers
@@ -39,51 +26,19 @@ Resources:
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
-          - Sid: SpokeAccessRolesObjects
-            Effect: Allow
+          - Effect: Allow
             Principal: '*'
-            Action: [s3:GetObject, s3:PutObject, s3:DeleteObject]
-            Resource: !Sub '${Bucket.Arn}/*'
-            Condition:
-              StringEquals:
-                aws:PrincipalOrgID: !Ref OrgId
-              ArnLike:
-                aws:PrincipalArn: !Sub 'arn:${AWS::Partition}:iam::*:role/${AccessRoleName}'
-          - Sid: SpokeAccessRolesBucket
-            Effect: Allow
-            Principal: '*'
-            Action: [s3:ListBucket, s3:GetBucketLocation]
-            Resource: !GetAtt Bucket.Arn
-            Condition:
-              StringEquals:
-                aws:PrincipalOrgID: !Ref OrgId
-              ArnLike:
-                aws:PrincipalArn: !Sub 'arn:${AWS::Partition}:iam::*:role/${AccessRoleName}'
-          - Sid: DenyInsecureTransport
-            Effect: Deny
-            Principal: '*'
-            Action: s3:*
+            Action: [s3:GetObject, s3:PutObject, s3:DeleteObject, s3:ListBucket, s3:GetBucketLocation]
             Resource: [!GetAtt Bucket.Arn, !Sub '${Bucket.Arn}/*']
             Condition:
-              Bool:
-                aws:SecureTransport: 'false'
+              StringEquals:
+                aws:PrincipalOrgID: !Ref OrgId
+              ArnLike:
+                aws:PrincipalArn: !Sub 'arn:${AWS::Partition}:iam::*:role/AnsibleSsmAccess'
 
-  ControllerPolicy:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      ManagedPolicyName: AnsibleSsmController
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Action: sts:AssumeRole
-            Resource: !Sub 'arn:${AWS::Partition}:iam::*:role/${AccessRoleName}'
-
-  # Attach this profile to the EC2 instance that runs Ansible.
   ControllerRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: AnsibleSsmController
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -91,17 +46,24 @@ Resources:
             Principal:
               Service: ec2.amazonaws.com
             Action: sts:AssumeRole
-      ManagedPolicyArns:
-        - !Ref ControllerPolicy
+      Policies:
+        - PolicyName: assume-spoke-roles
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sts:AssumeRole
+                Resource: !Sub 'arn:${AWS::Partition}:iam::*:role/AnsibleSsmAccess'
 
   ControllerInstanceProfile:
     Type: AWS::IAM::InstanceProfile
     Properties:
-      InstanceProfileName: AnsibleSsmController
-      Roles:
-        - !Ref ControllerRole
+      Roles: [!Ref ControllerRole]
 
 Outputs:
   ControllerRoleArn:
     Description: Pass this as ControllerPrincipalArn in spoke-role.yml
     Value: !GetAtt ControllerRole.Arn
+  ControllerInstanceProfile:
+    Description: Attach this to the EC2 controller
+    Value: !Ref ControllerInstanceProfile
