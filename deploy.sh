@@ -16,6 +16,7 @@ aws_as() { local profile=$1; shift; aws ${profile:+--profile "$profile"} --regio
 hub() { aws_as "${HUB_PROFILE:-}" "$@"; }
 
 up() {
+  echo "Deploying hub stack $HUB_STACK (${HUB_PROFILE:-default profile})"
   hub cloudformation deploy \
     --stack-name "$HUB_STACK" \
     --template-file cloudformation/ssm-hub.yml \
@@ -32,6 +33,7 @@ up() {
     --output text)
 
   for profile in $SPOKE_PROFILES; do
+    echo "Deploying spoke stack $SPOKE_STACK ($profile)"
     aws_as "$profile" cloudformation deploy \
       --stack-name "$SPOKE_STACK" \
       --template-file cloudformation/ssm-spoke.yml \
@@ -41,21 +43,26 @@ up() {
         ControllerPrincipalArn="$controller_arn" \
         BucketName="$BUCKET_NAME"
   done
+  echo "Done: hub and spoke stacks deployed"
 }
 
 down() {
   for profile in $SPOKE_PROFILES; do
+    echo "Deleting spoke stack $SPOKE_STACK ($profile)"
     aws_as "$profile" cloudformation delete-stack --stack-name "$SPOKE_STACK"
     aws_as "$profile" cloudformation wait stack-delete-complete --stack-name "$SPOKE_STACK"
   done
 
   # a non-empty bucket blocks stack deletion, and the plugin can leave objects behind
   if hub s3api head-bucket --bucket "$BUCKET_NAME" 2>/dev/null; then
+    echo "Emptying bucket $BUCKET_NAME"
     hub s3 rm "s3://$BUCKET_NAME" --recursive
   fi
 
+  echo "Deleting hub stack $HUB_STACK (${HUB_PROFILE:-default profile})"
   hub cloudformation delete-stack --stack-name "$HUB_STACK"
   hub cloudformation wait stack-delete-complete --stack-name "$HUB_STACK"
+  echo "Done: all stacks deleted"
 }
 
 case ${1:-} in
